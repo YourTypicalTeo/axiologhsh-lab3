@@ -339,11 +339,55 @@ if (document.body.dataset.page === "anazitisi") selidaAnazitisis();
 if (document.body.dataset.page === "kratisi") selidaKratisis();
 if (document.body.dataset.page === "kratiseis") fortoseKratiseis();
 
-/* ---------- 8. Νέες λειτουργίες ----------
-   Προσθέστε τον κώδικά σας από εδώ και κάτω.
-   Το app.js φορτώνεται σε όλες τις σελίδες: ελέγξτε ότι υπάρχει
-   το στοιχείο πριν του βάλετε addEventListener, π.χ.
-     const forma = document.getElementById("...");
-     if (forma) { forma.addEventListener("submit", ...); }
-   Μπορείτε να χρησιμοποιήσετε τις steileAitima, deixeMinima
-   και fortoseKratiseis. */
+// Αλλαγή ημέρας ή ώρας μιας κράτησης (kratiseis.html)
+const formaAllagis = document.getElementById("forma-allagis");
+if (formaAllagis) {
+  const pedioKodikou = document.getElementById("allagi-kodikos");
+  const pedioEmailAllagis = document.getElementById("allagi-email");
+  const pedioImerasAllagis = document.getElementById("allagi-imera");
+  const pedioOrasAllagis = document.getElementById("allagi-ora");
+  const minimaAllagis = document.getElementById("minima-allagis");
+
+  pedioImerasAllagis.min = simeraIso();
+
+  formaAllagis.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    deixeMinima(minimaAllagis, "");
+
+    const code = pedioKodikou.value.trim();
+    const email = pedioEmailAllagis.value.trim();
+    const date = pedioImerasAllagis.value;
+    const time = pedioOrasAllagis.value;
+
+    const lathosKodikou = code ? "" : "Γράψτε τον κωδικό της κράτησης.";
+    const lathosEmail = !email
+      ? "Συμπληρώστε email."
+      : (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "" : "Το email δεν είναι έγκυρο, π.χ. it2xxxx@hua.gr.");
+    const lathosImeras = elegxosImeras(date);
+    const lathosOras = ORES.includes(time) ? "" : "Η ώρα δεν είναι έγκυρη.";
+
+    sfalmaPediou(pedioKodikou, lathosKodikou);
+    sfalmaPediou(pedioEmailAllagis, lathosEmail);
+    sfalmaPediou(pedioImerasAllagis, lathosImeras);
+    sfalmaPediou(pedioOrasAllagis, lathosOras);
+    if (lathosKodikou) { pedioKodikou.focus(); return; }
+    if (lathosEmail) { pedioEmailAllagis.focus(); return; }
+    if (lathosImeras) { pedioImerasAllagis.focus(); return; }
+    if (lathosOras) { pedioOrasAllagis.focus(); return; }
+
+    const apantisi = await steileAitima(
+      "PUT", "api/bookings/" + encodeURIComponent(code), { email, date, time }
+    );
+
+    if (apantisi.ok) {
+      deixeMinima(minimaAllagis, apantisi.data.message, "epitixia");
+      fortoseKratiseis();   // ξαναφορτώνει τον πίνακα με τη νέα ημερομηνία/ώρα
+    } else if (apantisi.server) {
+      // 400, 403, 404 ή 409: το μήνυμα του server
+      deixeMinima(minimaAllagis, apantisi.data.error || "Κάτι πήγε στραβά.", "lathos");
+    } else {
+      deixeEpideixi();
+      deixeMinima(minimaAllagis, "Λειτουργία επίδειξης: η αλλαγή δεν αποθηκεύτηκε.", "lathos");
+    }
+  });
+}
