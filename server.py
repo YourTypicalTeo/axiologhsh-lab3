@@ -208,6 +208,45 @@ def cancel_booking(code):
     return jsonify({"message": f"Η κράτηση {code} ακυρώθηκε."}), 200
 
 
+@app.put("/api/bookings/<code>")
+def update_booking(code):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Τα στοιχεία πρέπει να σταλούν ως JSON."}), 400
+
+    email = str(data.get("email", "")).strip()
+    d = str(data.get("date", "")).strip()
+    t = str(data.get("time", "")).strip()
+
+    # Ίδιοι έλεγχοι ημερομηνίας και ώρας με το POST
+    error = check_date_time(d, t)
+    if error:
+        return jsonify({"error": error}), 400
+
+    with get_db() as db:
+        row = db.execute(
+            "SELECT room, name, email FROM bookings WHERE code = ?", (code,)
+        ).fetchone()
+        if row is None:
+            return jsonify({"error": "Δεν βρέθηκε κράτηση με αυτόν τον κωδικό."}), 404
+        if row["email"].lower() != email.lower():
+            return jsonify({"error": "Το email δεν ταιριάζει με την κράτηση."}), 403
+
+        try:
+            db.execute(
+                "UPDATE bookings SET date = ?, time = ? WHERE code = ?",
+                (d, t, code),
+            )
+        except sqlite3.IntegrityError:
+            # UNIQUE(room, date, time): η αίθουσα είναι ήδη κρατημένη τη νέα ώρα
+            return jsonify({"error": "Η αίθουσα είναι ήδη κρατημένη εκείνη την ώρα. Διαλέξτε άλλη ώρα."}), 409
+
+    return jsonify({
+        "code": code, "room": row["room"], "date": d, "time": t,
+        "message": f"Η κράτηση {code} άλλαξε: αίθουσα {row['room']}, {d}, {t}.",
+    }), 200
+
+
 # ---------- Σφάλματα ----------
 
 @app.errorhandler(404)
